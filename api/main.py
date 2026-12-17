@@ -1,24 +1,26 @@
 
-from fastapi import FastAPI, HTTPException
+from pathlib import Path
+
+import joblib
+import pandas as pd
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from pathlib import Path
-import pandas as pd
-import joblib
+
 
 # ==========================================
-# 1. PROJECT PATH CONFIGURATION
+# PROJECT PATHS
 # ==========================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 MODEL_PATH = BASE_DIR / "model" / "house_price_model_compressed.pkl"
-
 DATASET_PATH = BASE_DIR / "dataset" / "cleaned_house_prices.csv"
 
 
 # ==========================================
-# 2. FASTAPI APPLICATION
+# FASTAPI APPLICATION
 # ==========================================
 
 app = FastAPI(
@@ -29,86 +31,112 @@ app = FastAPI(
 
 
 # ==========================================
-# 3. CORS CONFIGURATION
+# API PATH NORMALIZATION FOR VERCEL
+# ==========================================
+
+@app.middleware("http")
+async def normalize_api_path(request: Request, call_next):
+
+    path = request.scope["path"]
+
+    if path == "/api":
+        request.scope["path"] = "/"
+
+    elif path.startswith("/api/"):
+        request.scope["path"] = path[4:]
+
+    response = await call_next(request)
+
+    return response
+
+
+# ==========================================
+# CORS CONFIGURATION
 # ==========================================
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5500",
-        "http://127.0.0.1:5500"
+        "http://127.0.0.1:5500",
     ],
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
 
 # ==========================================
-# 4. LOAD TRAINED AI MODEL
+# LOAD MODEL AND DATASET
 # ==========================================
 
-if not MODEL_PATH.exists():
-    raise FileNotFoundError(
-        f"AI model not found: {MODEL_PATH}"
-    )
+model = None
+dataset = None
+model_error = None
 
-model = joblib.load(MODEL_PATH)
 
-print("Random Forest AI Model Loaded Successfully!")
+try:
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Model file not found: {MODEL_PATH}"
+        )
+
+    model = joblib.load(MODEL_PATH)
+
+    print("Random Forest AI Model Loaded Successfully!")
+
+
+except Exception as e:
+    model_error = str(e)
+    print("MODEL LOADING ERROR:", model_error)
+
+
+try:
+    if not DATASET_PATH.exists():
+        raise FileNotFoundError(
+            f"Dataset file not found: {DATASET_PATH}"
+        )
+
+    dataset = pd.read_csv(DATASET_PATH)
+
+    print("Pakistan House Price Dataset Loaded Successfully!")
+
+
+except Exception as e:
+    print("DATASET LOADING ERROR:", str(e))
 
 
 # ==========================================
-# 5. LOAD CLEANED DATASET
-# ==========================================
-
-if not DATASET_PATH.exists():
-    raise FileNotFoundError(
-        f"Dataset not found: {DATASET_PATH}"
-    )
-
-dataset = pd.read_csv(DATASET_PATH)
-
-print("Pakistan House Price Dataset Loaded Successfully!")
-
-
-# ==========================================
-# 6. INPUT DATA VALIDATION
+# INPUT DATA MODEL
 # ==========================================
 
 class HouseDetails(BaseModel):
 
-    location: str = Field(min_length=1)
-
-    city: str = Field(min_length=1)
-
-    baths: int = Field(ge=0)
-
-    purpose: str = Field(min_length=1)
-
-    bedrooms: int = Field(ge=0)
-
-    Area_in_Marla: float = Field(gt=0)
+    location: str = Field(..., min_length=1)
+    city: str = Field(..., min_length=1)
+    baths: int = Field(..., ge=0)
+    purpose: str = Field(..., min_length=1)
+    bedrooms: int = Field(..., ge=0)
+    Area_in_Marla: float = Field(..., gt=0)
 
 
 # ==========================================
-# 7. HOME ENDPOINT
+# HOME ROUTE
 # ==========================================
 
 @app.get("/")
 def home():
 
     return {
-        "success": True,
         "message": "Pakistan House Price Prediction API is running!",
-        "project": "Cloud AI Model Endpoint and Inference Serving",
-        "status": "Online",
-        "model": "Random Forest Regression"
+        "status": "success",
+        "docs": "/docs",
+        "health": "/health"
     }
 
 
 # ==========================================
-# 8. HEALTH CHECK ENDPOINT
+# HEALTH CHECK
 # ==========================================
 
 @app.get("/health")
@@ -116,110 +144,110 @@ def health():
 
     return {
         "status": "healthy",
-        "model_loaded": True,
-        "dataset_loaded": True
+        "model_loaded": model is not None,
+        "dataset_loaded": dataset is not None,
+        "model_error": model_error
     }
 
 
 # ==========================================
-# 9. AVAILABLE CITIES AND PURPOSES
+# METADATA ROUTE
 # ==========================================
 
 @app.get("/metadata")
 def metadata():
 
+    if dataset is None:
+        raise HTTPException(
+            status_code=500,
+            detail="Dataset is not loaded."
+        )
+
+    required_columns = [
+        "location",
+        "city",
+        "purpose"
+    ]
+
+    missing_columns = [
+        col for col in required_columns
+        if col not in dataset.columns
+    ]
+
+    if missing_columns:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Missing dataset columns: {missing_columns}"
+        )
+
     return {
+        "locations": sorted(
+            dataset["location"].dropna().astype(str).unique().tolist()
+        ),
         "cities": sorted(
-            dataset["city"].dropna().unique().tolist()
+            dataset["city"].dropna().astype(str).unique().tolist()
         ),
-
         "purposes": sorted(
-            dataset["purpose"].dropna().unique().tolist()
-        ),
-
-        "message": "Available prediction categories"
+            dataset["purpose"].dropna().astype(str).unique().tolist()
+        )
     }
 
 
 # ==========================================
-# 10. HOUSE PRICE PREDICTION
+# HOUSE PRICE PREDICTION
 # ==========================================
 
 @app.post("/predict")
 def predict_price(house: HouseDetails):
 
-    try:
-
-        # Prepare input for trained model
-
-        input_data = pd.DataFrame([{
-
-            "location": house.location.strip(),
-
-            "city": house.city.strip(),
-
-            "baths": house.baths,
-
-            "purpose": house.purpose.strip(),
-
-            "bedrooms": house.bedrooms,
-
-            "Area_in_Marla": house.Area_in_Marla
-
-        }])
-
-        # Generate AI Prediction
-
-        prediction = float(
-            model.predict(input_data)[0]
+    if model is None:
+        raise HTTPException(
+            status_code=500,
+            detail="AI model is not loaded."
         )
 
-        # Return prediction response
+    try:
+
+        input_data = pd.DataFrame([{
+            "location": house.location,
+            "city": house.city,
+            "baths": house.baths,
+            "purpose": house.purpose,
+            "bedrooms": house.bedrooms,
+            "Area_in_Marla": house.Area_in_Marla
+        }])
+
+        prediction = model.predict(input_data)
+
+        predicted_price = float(prediction[0])
 
         return {
-
-            "success": True,
-
-            "predicted_price_pkr": round(prediction, 2),
-
-            "formatted_price": f"PKR {prediction:,.2f}",
-
+            "status": "success",
+            "predicted_price": predicted_price,
             "currency": "PKR",
-
-            "model": "Random Forest Regression"
-
+            "formatted_price": f"PKR {predicted_price:,.0f}"
         }
 
-    except Exception as error:
+    except Exception as e:
 
         raise HTTPException(
-
             status_code=500,
-
-            detail=str(error)
-
+            detail=f"Prediction Error: {str(e)}"
         )
 
 
 # ==========================================
-# 11. API INFORMATION
+# API INFORMATION
 # ==========================================
 
 @app.get("/info")
 def api_info():
 
     return {
-
         "project": "Pakistan House Price Prediction",
-
-        "technology": "FastAPI",
-
-        "machine_learning": "Random Forest Regression",
-
-        "inference": "Real-Time",
-
-        "currency": "PKR",
-
-        "deployment": "Vercel Cloud Platform"
-
+        "framework": "FastAPI",
+        "model": "Random Forest",
+        "model_loaded": model is not None,
+        "dataset_loaded": dataset is not None,
+        "version": "1.0.0"
     }
