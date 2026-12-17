@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Pakistan House Price Prediction</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <header class="hero">
+        <div class="hero-content">
+            <div class="brand-icon">🏠</div>
+            <h1>Pakistan House Price Prediction</h1>
+            <p>Cloud AI Model Endpoint &amp; Inference Serving</p>
+            <span>Smart property price estimation powered by Machine Learning</span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <div class="api-status" id="apiStatus">
+            <span class="status-dot"></span>
+            <span id="statusText">Connecting to AI API...</span>
+        </div>
+
+        <section class="form-card">
+
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">AI PROPERTY ESTIMATOR</span>
+                    <h2>Enter Property Details</h2>
+                    <p>Provide your property information to estimate its price.</p>
+                </div>
+                <div class="house-icon">🏡</div>
+            </div>
+
+            <form id="predictionForm">
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="city">Select City</label>
+                        <select id="city" required>
+                            <option value="">Loading cities...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="location">Property Location</label>
+                        <input
+                            type="text"
+                            id="location"
+                            placeholder="Example: G-10, DHA, Bahria Town"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="bedrooms">Number of Bedrooms</label>
+                        <input
+                            type="number"
+                            id="bedrooms"
+                            min="0"
+                            max="30"
+                            value="3"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="baths">Number of Bathrooms</label>
+                        <input
+                            type="number"
+                            id="baths"
+                            min="0"
+                            max="30"
+                            value="2"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="area">Area (Marla)</label>
+                        <input
+                            type="number"
+                            id="area"
+                            min="0.1"
+                            step="0.1"
+                            value="5"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purpose">Property Purpose</label>
+                        <select id="purpose" required>
+                            <option value="">Loading purposes...</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <button type="submit" id="predictButton" class="predict-btn">
+                    <span>🔍</span>
+                    Predict House Price
+                </button>
+
+            </form>
+
+            <div id="errorMessage" class="error-message hidden"></div>
+
+        </section>
+
+        <section id="resultSection" class="result-card hidden">
+
+            <div class="result-icon">💰</div>
+            <p class="result-label">AI ESTIMATED PROPERTY PRICE</p>
+
+            <h2 id="predictedPrice">PKR 0</h2>
+
+            <div class="result-divider"></div>
+
+            <div class="result-details">
+                <div>
+                    <span>Prediction Model</span>
+                    <strong id="modelName">Random Forest Regression</strong>
+                </div>
+
+                <div>
+                    <span>Currency</span>
+                    <strong>Pakistani Rupee (PKR)</strong>
+                </div>
+            </div>
+
+            <p class="disclaimer">
+                This is an AI-generated estimate and not a guaranteed
+                property market valuation.
+            </p>
+
+        </section>
+
+        <section class="features">
+            <div class="feature">
+                <span>🤖</span>
+                <h3>AI Powered</h3>
+                <p>Random Forest Machine Learning model.</p>
+            </div>
+
+            <div class="feature">
+                <span>⚡</span>
+                <h3>Fast Prediction</h3>
+                <p>Real-time inference through FastAPI.</p>
+            </div>
+
+            <div class="feature">
+                <span>🇵🇰</span>
+                <h3>Pakistan Focused</h3>
+                <p>Property data from Pakistani cities.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <h3>Cloud AI Model Endpoint &amp; Inference Serving</h3>
+        <p>Pakistan House Price Prediction Project</p>
+        <p>Developed using Python, FastAPI, JavaScript and Machine Learning</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

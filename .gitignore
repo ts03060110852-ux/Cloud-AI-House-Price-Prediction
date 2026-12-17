@@ -1,0 +1,11 @@
+
+venv/
+.venv/
+__pycache__/
+*.pyc
+.git/
+.vscode/
+.streamlit/secrets.toml
+
+# Original uncompressed model
+model/house_price_model.pkl
